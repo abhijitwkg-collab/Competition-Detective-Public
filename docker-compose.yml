@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # 1. MongoDB Service (Persistent Data)
+  mongodb:
+    image: mongo:latest
+    container_name: detective_mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - detective_network
+
+  # 2. Redis Service (Background Scraper Queue)
+  redis:
+    image: redis:7-alpine
+    container_name: detective_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - detective_network
+
+  # 3. Backend Node.js API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: detective_backend
+    restart: always
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+    env_file:
+      - .env              
+    environment:
+      - NODE_ENV=development
+      - PORT=5001
+      - MONGO_URI=mongodb://mongodb:27017/competition_detective
+      - REDIS_URL=redis://redis:6379
+      - PINECONE_API_KEY=${PINECONE_API_KEY}
+      - PINECONE_INDEX_NAME=${PINECONE_INDEX_NAME}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - detective_network
+
+networks:
+  detective_network:
+    driver: bridge
+
+volumes:
+  mongo_data:
+    driver: local
+  redis_data:
+    driver: local

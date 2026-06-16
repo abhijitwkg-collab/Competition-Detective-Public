@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Competition Detective Intelligence Hub</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #121214;
+            color: #e1e1e6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 650px;
+            height: 85vh;
+            background-color: #1a1a1e;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #29292e;
+        }
+
+        .chat-header {
+            background-color: #202024;
+            padding: 16px;
+            border-bottom: 1px solid #29292e;
+            text-align: center;
+        }
+
+        .chat-header h2 {
+            font-size: 1.2rem;
+            color: #04d361;
+            font-weight: 600;
+        }
+
+        .chat-header p {
+            font-size: 0.8rem;
+            color: #a8a8b3;
+            margin-top: 4px;
+        }
+
+        .messages-area {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 14px 16px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .message.user {
+            background-color: #04d361;
+            color: #0a0a0c;
+            align-self: flex-end;
+            border-bottom-right-radius: 0;
+        }
+
+        .message.system {
+            background-color: #29292e;
+            color: #e1e1e6;
+            align-self: flex-start;
+            border-bottom-left-radius: 0;
+            border: 1px solid #323238;
+        }
+
+        .message.status-update {
+            background-color: #202024;
+            color: #ffbb00;
+            font-size: 0.85rem;
+            align-self: center;
+            text-align: center;
+            border-radius: 20px;
+            padding: 6px 16px;
+            border: 1px solid #323238;
+        }
+
+        .message ul {
+            margin-top: 8px;
+            margin-left: 20px;
+        }
+
+        .message li {
+            margin-bottom: 8px;
+        }
+
+        .chat-input-area {
+            padding: 16px;
+            background-color: #202024;
+            border-top: 1px solid #29292e;
+            display: flex;
+            gap: 12px;
+        }
+
+        .chat-input {
+            flex: 1;
+            background-color: #121214;
+            border: 1px solid #29292e;
+            border-radius: 6px;
+            padding: 12px;
+            color: #e1e1e6;
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        .chat-input:focus {
+            border-color: #04d361;
+        }
+
+        .send-btn {
+            background-color: #04d361;
+            color: #0a0a0c;
+            border: none;
+            padding: 0 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .send-btn:hover {
+            background-color: #029944;
+        }
+
+        .send-btn:disabled {
+            background-color: #29292e;
+            color: #7c7c8a;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">
+        <h2>Competition AI Detective</h2>
+        <p>Live RSS Scraper & Vector Memory Compilation Synthesis</p>
+    </div>
+    
+    <div class="messages-area" id="messagesArea">
+        <div class="message system">
+            Hello Abhijit! Type a company name to launch a live corporate intelligence scan. I will pull the latest RSS news records, index them into Pinecone, and use Gemini to extract strategic forecasts.
+        </div>
+    </div>
+
+    <div class="chat-input-area">
+        <input type="text" id="companyInput" class="chat-input" placeholder="Type company name (e.g., Anthropic, Apple, OpenAI)..." autocomplete="off">
+        <button id="sendBtn" class="send-btn" onclick="executeIntelligencePipeline()">Scan</button>
+    </div>
+</div>
+
+<script>
+    const BACKEND_URL = 'http://localhost:5001';
+
+    async function executeIntelligencePipeline() {
+        const inputField = document.getElementById('companyInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const messagesArea = document.getElementById('messagesArea');
+        const companyName = inputField.value.trim();
+
+        if (!companyName) return;
+
+        // Lock UI inputs to prevent multi-trigger contamination
+        inputField.value = '';
+        inputField.disabled = true;
+        sendBtn.disabled = true;
+
+        // 1. Render User Message
+        appendMessage(`Analyze current operational trends and future strategies for <strong>${companyName}</strong>.`, 'user');
+
+        // 2. Render Processing Banner
+        const statusDiv = appendMessage(`🔄 Dispatching live news capture background job...`, 'status-update');
+
+        try {
+            // 3. Post to Express /api/scan endpoint
+            const scanResponse = await fetch(`${BACKEND_URL}/api/scan`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    competitorId: `${companyName.toLowerCase().replace(/\s+/g, '_')}_${Date.now()}`,
+                    competitorName: companyName,
+                    source: 'rss_news'
+                })
+            });
+
+            if (!scanResponse.ok) throw new Error('Failed to submit scan request to the BullMQ queue worker.');
+            
+            // Give the background worker stack 4 seconds to complete fetching and vector storage synchronization
+            statusDiv.innerHTML = `⚙️ Processing RSS data streams and syncing structural vectors to Pinecone database...`;
+            await new Promise(resolve => setTimeout(resolve, 4500));
+
+            // 4. Request Gemini compilation
+            statusDiv.innerHTML = `🧠 Invoking Gemini AI to build predictive strategic synthesis...`;
+            
+            const reportResponse = await fetch(`${BACKEND_URL}/api/report/compile`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ competitorName: companyName })
+            });
+
+            const reportData = await reportResponse.json();
+            
+            // Clear status update token
+            statusDiv.remove();
+
+            if (reportData.success && reportData.report) {
+                // Convert raw newlines into interactive clean markdown paragraphs and list elements
+                const formattedReport = reportData.report.summaryText
+                    .replace(/\n/g, '<br>')
+                    .replace(/\*\s/g, '• ');
+                
+                appendMessage(formattedReport, 'system');
+            } else {
+                appendMessage(`⚠️ Report compiled but returned empty values. Verify backend credentials.`, 'system');
+            }
+
+        } catch (error) {
+            console.error(error);
+            if(statusDiv) statusDiv.remove();
+            appendMessage(`❌ Extraction pipeline failure: ${error.message}`, 'system');
+        } finally {
+            // Unlock UI inputs
+            inputField.disabled = false;
+            sendBtn.disabled = false;
+            inputField.focus();
+        }
+    }
+
+    function appendMessage(text, type) {
+        const messagesArea = document.getElementById('messagesArea');
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${type}`;
+        msgDiv.innerHTML = text;
+        messagesArea.appendChild(msgDiv);
+        messagesArea.scrollTop = messagesArea.scrollHeight; // Auto-scroller
+        return msgDiv;
+    }
+
+    // Capture Enter Key Input
+    document.getElementById('companyInput').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            executeIntelligencePipeline();
+        }
+    });
+</script>
+</body>
+</html>
